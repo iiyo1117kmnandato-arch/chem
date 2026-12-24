@@ -125,6 +125,7 @@ h2 { font-size: 24px; line-height: 1.5; }
 
 .keyboard { margin: 12px 0 16px; }
 .keyboard-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.keyboard-hint { margin: -8px 0 16px; color: #52606d; font-size: 13px; }
 .key-button {
   min-width: 40px;
   height: 40px;

@@ -230,9 +230,10 @@ function canonicalEquation(input) {
       if (!match) return null;
       const coefficient = match[1] ? Number(match[1]) : 1;
       const species = normalizeText(match[2]);
+      const unitChargeSpecies = species.replace(/\^1?([+-])$/, "$1");
       if (!Number.isSafeInteger(coefficient) || coefficient < 1) return null;
-      const formula = species === "e-" ? { counts: {}, charge: -1 } :
-        species === "e+" ? { counts: {}, charge: 1 } : parseFormula(species);
+      const formula = unitChargeSpecies === "e-" ? { counts: {}, charge: -1 } :
+        unitChargeSpecies === "e+" ? { counts: {}, charge: 1 } : parseFormula(species);
       if (!formula) return null;
       const composition = Object.entries(formula.counts).sort(([a], [b]) => a.localeCompare(b));
       parsedTerms.push(JSON.stringify({ coefficient, composition, charge: formula.charge }));
@@ -281,7 +282,7 @@ function setupKeyboard() {
   const symbolValues = [
     "₀","₁","₂","₃","₄","₅","₆","₇","₈","₉",
     "⁰","¹","²","³","⁴","⁵","⁶","⁷","⁸","⁹",
-    "⁺","⁻","(",")","→"," + ","←"
+    "⁺","⁻","^","+","-","(",")","→"," + ","←"
   ];
   symbolValues.forEach(value => {
     const button = document.createElement("button");
