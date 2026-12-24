@@ -116,9 +116,6 @@ const substances = [
   }
 ];
 
-const unicodeSubscripts = {"0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉"};
-const unicodeSuperscripts = {"0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹"};
-
 function normalizeText(value) {
   let text = value.trim();
   const subReverse = {"₀":"0","₁":"1","₂":"2","₃":"3","₄":"4","₅":"5","₆":"6","₇":"7","₈":"8","₉":"9"};
@@ -135,15 +132,12 @@ function normalizeText(value) {
   text = text.replace(/[→⇨⇒]/g, "->");
   text = text.replace(/\s+/g, "");
   text = text.replace(/[·・]/g, "+");
-  return text.toLowerCase();
-}
-
-function stripCoefficient(text) {
-  return text.replace(/^(\d+)(?=[A-Za-z(\[])/, "");
+  return text;
 }
 
 function parseFormula(formula) {
-  const text = normalizeText(formula).replace(/^[0-9]+/, "");
+  const text = normalizeText(formula);
+  if (!text) return null;
   let charge = 0;
   let body = text;
   const explicitCharge = text.match(/\^(\d*)([+-])$/);
@@ -152,42 +146,70 @@ function parseFormula(formula) {
     charge = explicitCharge[2] === "+" ? amount : -amount;
     body = text.slice(0, explicitCharge.index);
   } else {
-    const numericChargeMatch = text.match(/^(.+)([2-9])([+-])$/);
-    const chargeMatch = numericChargeMatch
-      ? numericChargeMatch
-      : text.match(/([+-])(\d*)$/);
-    if (chargeMatch) {
-      if (numericChargeMatch) {
-        const amount = Number(numericChargeMatch[2]);
-        charge = numericChargeMatch[3] === "+" ? amount : -amount;
-        body = numericChargeMatch[1];
-      } else {
-        const amount = chargeMatch[2] ? Number(chargeMatch[2]) : 1;
-        charge = chargeMatch[1] === "+" ? amount : -amount;
+    const simpleIonCharge = text.match(/^([A-Z][a-z]?)([2-9])([+-])$/);
+    if (simpleIonCharge) {
+      const amount = Number(simpleIonCharge[2]);
+      charge = simpleIonCharge[3] === "+" ? amount : -amount;
+      body = simpleIonCharge[1];
+    } else {
+      const chargeMatch = text.match(/([+-])$/);
+      if (chargeMatch) {
+        charge = chargeMatch[1] === "+" ? 1 : -1;
         body = text.slice(0, chargeMatch.index);
       }
     }
   }
+
+  if (!body) return null;
   const counts = {};
-  const regex = /([A-Z][a-z]?)(\d*)/g;
-  let match;
-  while ((match = regex.exec(body))) {
-    const element = match[1];
-    const count = match[2] ? Number(match[2]) : 1;
-    counts[element] = (counts[element] || 0) + count;
+  let position = 0;
+
+  function parseGroup(closing = null) {
+    const groupCounts = {};
+    let hasTerm = false;
+    while (position < body.length) {
+      const char = body[position];
+      if (char === ")" || char === "]") {
+        if (!closing || char !== closing) return null;
+        position += 1;
+        return { counts: groupCounts, hasTerm };
+      }
+
+      let termCounts;
+      if (char === "(" || char === "[") {
+        position += 1;
+        const group = parseGroup(char === "(" ? ")" : "]");
+        if (!group || !group.hasTerm) return null;
+        termCounts = group.counts;
+      } else {
+        const elementMatch = body.slice(position).match(/^[A-Z][a-z]?/);
+        if (!elementMatch) return null;
+        position += elementMatch[0].length;
+        termCounts = { [elementMatch[0]]: 1 };
+      }
+
+      const numberMatch = body.slice(position).match(/^\d+/);
+      const multiplier = numberMatch ? Number(numberMatch[0]) : 1;
+      if (!Number.isSafeInteger(multiplier) || multiplier < 1) return null;
+      if (numberMatch) position += numberMatch[0].length;
+      for (const [element, count] of Object.entries(termCounts)) {
+        groupCounts[element] = (groupCounts[element] || 0) + count * multiplier;
+      }
+      hasTerm = true;
+    }
+    return closing ? null : { counts: groupCounts, hasTerm };
   }
+
+  const parsed = parseGroup();
+  if (!parsed || position !== body.length || !parsed.hasTerm) return null;
+  Object.assign(counts, parsed.counts);
   return { counts, charge };
 }
 
 function isFormulaEquivalent(input, accepted) {
-  const normalizedInput = normalizeText(input);
-  const normalizedAccepted = normalizeText(accepted);
-  if (normalizedInput === normalizedAccepted) return true;
-
-  const a = parseFormula(normalizedInput);
-  const b = parseFormula(normalizedAccepted);
-  if (JSON.stringify(a.counts) !== JSON.stringify(b.counts) &&
-      Object.keys(a.counts).length !== Object.keys(b.counts).length) return false;
+  const a = parseFormula(input);
+  const b = parseFormula(accepted);
+  if (!a || !b) return false;
   const keys = new Set([...Object.keys(a.counts), ...Object.keys(b.counts)]);
   for (const key of keys) {
     if ((a.counts[key] || 0) !== (b.counts[key] || 0)) return false;
@@ -196,38 +218,45 @@ function isFormulaEquivalent(input, accepted) {
 }
 
 function canonicalEquation(input) {
-  let text = normalizeText(input).replace(/⇌/g, "->");
-  text = text.replace(/^[^=]*=/, "");
-  const split = text.split("->");
+  const text = input.trim().replace(/->|[⇨⇒]/g, "→").replace(/\s*→\s*/g, "→");
+  const split = text.split("→");
   if (split.length !== 2) return null;
   function side(value) {
-    const terms = value.split("+").filter(Boolean).map(term => {
-      let match = term.match(/^(\d+)?(.+)$/);
-      if (!match) return term;
-      let coefficient = match[1] ? Number(match[1]) : 1;
-      let species = match[2];
-      species = species.replace(/\^/g, "").replace(/([0-9])([+-])$/, "$1");
-      if (species === "e-" || species === "e+") return `${coefficient}e${species.endsWith("-") ? "-" : "+"}`;
-      return `${coefficient}:${stripCoefficient(species)}`;
-    });
-    terms.sort();
-    return terms.join("|");
+    const terms = value.trim().split(/\s+\+\s+/);
+    if (!terms.length || terms.some(term => !term)) return null;
+    const parsedTerms = [];
+    for (const term of terms) {
+      const match = term.trim().match(/^(\d+)?(.+)$/);
+      if (!match) return null;
+      const coefficient = match[1] ? Number(match[1]) : 1;
+      const species = normalizeText(match[2]);
+      if (!Number.isSafeInteger(coefficient) || coefficient < 1) return null;
+      const formula = species === "e-" ? { counts: {}, charge: -1 } :
+        species === "e+" ? { counts: {}, charge: 1 } : parseFormula(species);
+      if (!formula) return null;
+      const composition = Object.entries(formula.counts).sort(([a], [b]) => a.localeCompare(b));
+      parsedTerms.push(JSON.stringify({ coefficient, composition, charge: formula.charge }));
+    }
+    return parsedTerms.sort().join("|");
   }
-  return `${side(split[0])}=>${side(split[1])}`;
+  const left = side(split[0]);
+  const right = side(split[1]);
+  return left === null || right === null ? null : `${left}=>${right}`;
 }
 
 function isAnswerCorrect(input, item, mode) {
-  const target = mode === "reverse" ? item.before : mode === "forward" ? item.after : item.half;
+  const target = mode === "half" ? item.half : item.after;
   if (mode === "half") {
     const canonicalInput = canonicalEquation(input);
     const canonicalTarget = canonicalEquation(target);
     if (canonicalInput && canonicalTarget && canonicalInput === canonicalTarget) return true;
+    return false;
   }
   return isFormulaEquivalent(input, target);
 }
 
 const elements = ["H","He","Li","Be","B","C","N","O","F","Na","Mg","Al","Si","P","S","Cl","K","Ca","Mn","Fe","Cu","Zn","Sn","I"];
-const keyboardValues = ["H","C","N","O","Na","Mg","Al","Si","P","S","Cl","K","Ca","Mn","Fe","Cu","Zn","Sn","I"];
+const keyboardValues = ["H","e","C","N","O","Na","Mg","Al","Si","P","S","Cl","K","Ca","Mn","Fe","Cu","Zn","Sn","I"];
 
 function insertAtCursor(text) {
   const input = document.getElementById("answer-input");
@@ -252,7 +281,7 @@ function setupKeyboard() {
   const symbolValues = [
     "₀","₁","₂","₃","₄","₅","₆","₇","₈","₉",
     "⁰","¹","²","³","⁴","⁵","⁶","⁷","⁸","⁹",
-    "⁺","⁻","(",")","→","+","-","←"
+    "⁺","⁻","(",")","→"," + ","←"
   ];
   symbolValues.forEach(value => {
     const button = document.createElement("button");
@@ -286,7 +315,7 @@ function getRandomItem() {
 }
 
 function getRandomMode() {
-  const modes = ["forward", "reverse", "half"];
+  const modes = ["forward", "half"];
   return modes[Math.floor(Math.random() * modes.length)];
 }
 
@@ -307,16 +336,12 @@ function setQuestion() {
   result.hidden = true;
 
   if (mode === "forward") {
-    modeLabel.textContent = "化学種を入力";
-    questionText.textContent = `${currentItem.name}（${currentItem.formula}）は何に変化しますか。`;
+    modeLabel.textContent = "反応前 → 反応後";
+    questionText.textContent = `${currentItem.name}（${currentItem.formula}）は、${currentItem.before} から何に変化しますか。`;
     answerLabel.textContent = "反応後の化学種";
-  } else if (mode === "reverse") {
-    modeLabel.textContent = "反応前を入力";
-    questionText.textContent = `${currentItem.after}に変化する反応前の化学種を答えてください。`;
-    answerLabel.textContent = "反応前の化学種";
   } else {
     modeLabel.textContent = "半反応式";
-    questionText.textContent = `${currentItem.name}（${currentItem.formula}）の半反応式を入力してください。`;
+    questionText.textContent = `${currentItem.name}（${currentItem.formula}）の変化を、半反応式で入力してください。`;
     answerLabel.textContent = "半反応式";
   }
   currentItem.currentMode = mode;
