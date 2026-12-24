@@ -126,6 +126,7 @@ function normalizeText(value) {
     const asciiSign = sign === "⁺" ? "+" : "-";
     return `^${asciiDigits}${asciiSign}`;
   });
+  text = text.replace(/\^([+-])/g, "^1$1");
   text = text.replace(/[₀₁₂₃₄₅₆₇₈₉]/g, c => subReverse[c]);
   text = text.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]/g, c => supReverse[c]);
   text = text.replace(/[＝=]/g, "=");
@@ -140,17 +141,17 @@ function parseFormula(formula) {
   if (!text) return null;
   let charge = 0;
   let body = text;
-  const explicitCharge = text.match(/\^(\d*)([+-])$/);
+  const explicitCharge = text.match(/^(.+)\^(\d*)([+-])$/);
   if (explicitCharge) {
-    const amount = explicitCharge[1] ? Number(explicitCharge[1]) : 1;
-    charge = explicitCharge[2] === "+" ? amount : -amount;
-    body = text.slice(0, explicitCharge.index);
+    const amount = explicitCharge[2] ? Number(explicitCharge[2]) : 1;
+    charge = explicitCharge[3] === "+" ? amount : -amount;
+    body = explicitCharge[1];
   } else {
-    const simpleIonCharge = text.match(/^([A-Z][a-z]?)([2-9])([+-])$/);
-    if (simpleIonCharge) {
-      const amount = Number(simpleIonCharge[2]);
-      charge = simpleIonCharge[3] === "+" ? amount : -amount;
-      body = simpleIonCharge[1];
+    const numericIonCharge = text.match(/^(.+)([2-9])([+-])$/);
+    if (numericIonCharge) {
+      const amount = Number(numericIonCharge[2]);
+      charge = numericIonCharge[3] === "+" ? amount : -amount;
+      body = numericIonCharge[1];
     } else {
       const chargeMatch = text.match(/([+-])$/);
       if (chargeMatch) {
@@ -230,10 +231,11 @@ function canonicalEquation(input) {
       if (!match) return null;
       const coefficient = match[1] ? Number(match[1]) : 1;
       const species = normalizeText(match[2]);
-      const unitChargeSpecies = species.replace(/\^1?([+-])$/, "$1");
       if (!Number.isSafeInteger(coefficient) || coefficient < 1) return null;
-      const formula = unitChargeSpecies === "e-" ? { counts: {}, charge: -1 } :
-        unitChargeSpecies === "e+" ? { counts: {}, charge: 1 } : parseFormula(species);
+      const electronMatch = species.match(/^e\^(\d*)([+-])$|^e([+-])$/);
+      const formula = electronMatch
+        ? { counts: {}, charge: electronMatch[2] === "+" || electronMatch[3] === "+" ? 1 : -1 }
+        : parseFormula(species);
       if (!formula) return null;
       const composition = Object.entries(formula.counts).sort(([a], [b]) => a.localeCompare(b));
       parsedTerms.push(JSON.stringify({ coefficient, composition, charge: formula.charge }));
@@ -323,26 +325,20 @@ function getRandomMode() {
 function setQuestion() {
   currentItem = getRandomItem();
   const mode = currentMode === "random" ? getRandomMode() : currentMode;
-  const categoryLabel = document.getElementById("category-label");
-  const modeLabel = document.getElementById("mode-label");
   const questionText = document.getElementById("question-text");
-  const conditionText = document.getElementById("condition-text");
   const answerInput = document.getElementById("answer-input");
   const answerLabel = document.getElementById("answer-label");
   const result = document.getElementById("result");
 
-  categoryLabel.textContent = currentItem.category === "oxidizer" ? "酸化剤" : "還元剤";
-  conditionText.textContent = `反応条件：${currentItem.condition}`;
   answerInput.value = "";
   result.hidden = true;
 
+  const category = currentItem.category === "oxidizer" ? "酸化剤" : "還元剤";
+  questionText.textContent = `${category}　${currentItem.name} ${currentItem.formula}（${currentItem.condition}）`;
+
   if (mode === "forward") {
-    modeLabel.textContent = "反応前 → 反応後";
-    questionText.textContent = `${currentItem.name}（${currentItem.formula}）は、${currentItem.before} から何に変化しますか。`;
     answerLabel.textContent = "反応後の化学種";
   } else {
-    modeLabel.textContent = "半反応式";
-    questionText.textContent = `${currentItem.name}（${currentItem.formula}）の変化を、半反応式で入力してください。`;
     answerLabel.textContent = "半反応式";
   }
   currentItem.currentMode = mode;
