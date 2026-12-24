@@ -1,7 +1,7 @@
 const substances = [
   {
     id: "kmno4-acid", name: "過マンガン酸カリウム", formula: "KMnO₄", category: "oxidizer",
-    condition: "酸性（H⁺を含む）", before: "MnO₄⁻", after: "Mn²⁺",
+    condition: "酸性", before: "MnO₄⁻", after: "Mn²⁺",
     half: "MnO₄⁻ + 8H⁺ + 5e⁻ → Mn²⁺ + 4H₂O"
   },
   {
@@ -16,7 +16,7 @@ const substances = [
   },
   {
     id: "k2cr2o7-acid", name: "二クロム酸カリウム", formula: "K₂Cr₂O₇", category: "oxidizer",
-    condition: "酸性（H⁺を含む）", before: "Cr₂O₇²⁻", after: "Cr³⁺",
+    condition: "酸性", before: "Cr₂O₇²⁻", after: "Cr³⁺",
     half: "Cr₂O₇²⁻ + 14H⁺ + 6e⁻ → 2Cr³⁺ + 7H₂O"
   },
   {
