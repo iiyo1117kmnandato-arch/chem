@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>無機化学 反応暗記</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#practice">無機化学・酸化還元</a>
+    <nav aria-label="ページ切り替え">
+      <button class="nav-button is-active" type="button" data-view="practice">演習</button>
+      <button class="nav-button" type="button" data-view="list">一覧</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="practice-view" class="view is-active" aria-labelledby="practice-heading">
+      <div class="practice-layout">
+        <aside class="side-panel">
+          <h1 id="practice-heading">ランダム演習</h1>
+          <div class="mode-list" role="group" aria-label="出題モード">
+            <button type="button" class="mode-button is-active" data-mode="random">ランダム</button>
+            <button type="button" class="mode-button" data-mode="forward">化学種を入力</button>
+            <button type="button" class="mode-button" data-mode="reverse">反応前を入力</button>
+            <button type="button" class="mode-button" data-mode="half">半反応式</button>
+          </div>
+          <button type="button" class="secondary-button" id="next-button">次の問題</button>
+        </aside>
+
+        <div class="question-card">
+          <div class="question-meta">
+            <span id="category-label" class="category-label"></span>
+            <span id="mode-label" class="mode-label"></span>
+          </div>
+          <h2 id="question-text"></h2>
+          <p id="condition-text" class="condition-text"></p>
+
+          <label id="answer-label" for="answer-input">解答</label>
+          <input id="answer-input" class="answer-input" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="化学式を入力">
+
+          <div class="keyboard" id="keyboard" aria-label="化学式入力キーボード">
+            <div class="keyboard-row" id="elements-row"></div>
+            <div class="keyboard-row" id="symbols-row"></div>
+          </div>
+
+          <button type="button" class="primary-button" id="check-button">判定する</button>
+
+          <div id="result" class="result" aria-live="polite" hidden>
+            <p id="result-title"></p>
+            <div id="explanation" class="explanation"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="list-view" class="view" aria-labelledby="list-heading" hidden>
+      <h1 id="list-heading">収録一覧</h1>
+      <div class="filter-row" role="group" aria-label="分類">
+        <button type="button" class="filter-button is-active" data-category="all">すべて</button>
+        <button type="button" class="filter-button" data-category="oxidizer">酸化剤</button>
+        <button type="button" class="filter-button" data-category="reducer">還元剤</button>
+      </div>
+      <div id="substance-list" class="substance-list"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
