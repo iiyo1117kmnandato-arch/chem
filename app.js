@@ -90,7 +90,7 @@ const substances = [
     half: "2I⁻ → I₂ + 2e⁻"
   },
   {
-    id: "h2c2o4", name: "シュウ酸", formula: "(COOH)₂", category: "reducer",
+    id: "h2c2o4", name: "シュウ酸", formula: "H₂C₂O₄", category: "reducer",
     condition: "酸性水溶液中", before: "H₂C₂O₄", after: "CO₂",
     half: "H₂C₂O₄ → 2CO₂ + 2H⁺ + 2e⁻"
   },
@@ -333,8 +333,7 @@ function setQuestion() {
   answerInput.value = "";
   result.hidden = true;
 
-  const category = currentItem.category === "oxidizer" ? "酸化剤" : "還元剤";
-  questionText.textContent = `${category}　${currentItem.name}（${currentItem.condition}）`;
+  questionText.textContent = getSubstanceHeading(currentItem);
 
   if (mode === "forward") {
     answerLabel.textContent = "反応後の化学種";
@@ -356,12 +355,18 @@ function showResult() {
   result.hidden = false;
   result.className = `result ${correct ? "correct" : "incorrect"}`;
   resultTitle.textContent = correct ? "正解" : "不正解";
-  explanation.innerHTML = `
-    <div><strong>反応前：</strong>${currentItem.before}</div>
-    <div><strong>反応後：</strong>${currentItem.after}</div>
-    <div><strong>反応条件：</strong>${currentItem.condition}</div>
-    <div><strong>半反応式：</strong>${currentItem.half}</div>
-  `;
+  explanation.textContent = currentItem.half;
+}
+
+function getSubstanceHeading(item) {
+  const category = item.category === "oxidizer" ? "酸化剤" : "還元剤";
+  const condition = {
+    "kmno4-acid": "酸性",
+    "kmno4-neutral": "中性・塩基性",
+    "mno2-acid": "酸性",
+    "k2cr2o7-acid": "酸性"
+  }[item.id];
+  return `${category}　${item.formula}${condition ? `（${condition}）` : ""}`;
 }
 
 function renderList(category = "all") {
@@ -371,14 +376,8 @@ function renderList(category = "all") {
     : substances.filter(item => item.category === category);
   container.innerHTML = filtered.map(item => `
     <article class="substance-card">
-      <h2>${item.name}（${item.formula}）</h2>
-      <dl>
-        <dt>区分</dt><dd>${item.category === "oxidizer" ? "酸化剤" : "還元剤"}</dd>
-        <dt>反応前</dt><dd>${item.before}</dd>
-        <dt>反応後</dt><dd>${item.after}</dd>
-        <dt>反応条件</dt><dd>${item.condition}</dd>
-        <dt>半反応式</dt><dd>${item.half}</dd>
-      </dl>
+      <h2>${getSubstanceHeading(item)}</h2>
+      <p class="half-equation">${item.half}</p>
     </article>
   `).join("");
 }
