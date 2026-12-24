@@ -334,7 +334,7 @@ function setQuestion() {
   result.hidden = true;
 
   const category = currentItem.category === "oxidizer" ? "酸化剤" : "還元剤";
-  questionText.textContent = `${category}　${currentItem.name} ${currentItem.formula}（${currentItem.condition}）`;
+  questionText.textContent = `${category}　${currentItem.name}（${currentItem.condition}）`;
 
   if (mode === "forward") {
     answerLabel.textContent = "反応後の化学種";
